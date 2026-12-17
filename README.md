@@ -16,12 +16,13 @@ App Android (Kotlin + Jetpack Compose) de coaching de entrenamiento y nutrición
 
 - **Figma:** https://www.figma.com/design/1nvbbfYNYmKAevuaG28J85/Parcial-Domiciliario-7-Oct-26
 - **Servidor de la API:** https://tp3.martinrivas.ar/ (también se puede usar el servidor local del profe, ver [Probar con el servidor local](#probar-con-el-servidor-local))
+- **Repositorio:** https://github.com/AlenCarbajal/tp3-parcial-grupo-5
 - **Video de demostración:** [PENDIENTE]
-- **Tag de entrega:** `entrega-tp3` [PENDIENTE]
+- **Entrega final:** rama `final`, tag `entrega-final`. Los cambios y cómo reproducir cada escenario están en [Entrega final](#entrega-final-errores-y-caché-de-workout).
 
 ## Estado del proyecto
 
-Última actualización: 04/11/2026. Estados: ✅ hecho y probado · 🔶 en curso · ⬜ pendiente.
+Última actualización: 17/12/2026. Estados: ✅ hecho y probado · 🔶 en curso · ⬜ pendiente.
 
 | Requisito | Estado | Detalle |
 | --- | --- | --- |
@@ -29,13 +30,13 @@ App Android (Kotlin + Jetpack Compose) de coaching de entrenamiento y nutrición
 | Navegación entre áreas (NAV02–NAV04) | ✅ | Todas las pantallas del inventario están conectadas; ya no quedan pantallas temporales |
 | Tema y componentes (UI01/UI02) | ✅ | Tema en `ui/theme` y componentes en `ui/components`; 5 comparaciones con Figma más abajo |
 | Retrofit: `GET /v1/workouts` y `/v1/workouts/{id}` (RF01) | ✅ | `ApiService` + `WorkoutRepository`; cada tarjeta abre su propio detalle |
-| Room: caché de entrenamientos (RF02) | ✅ | Tablas `workouts` y `exercises`. Un detalle ya visto se ve con el servidor apagado, y actualizar la lista no borra los ejercicios cacheados. Detalle nunca descargado: "No disponible sin conexión." |
+| Room: caché de entrenamientos (RF02) | ✅ | Tablas `workouts` y `exercises`. Un detalle ya visto se ve con el servidor apagado, con el aviso "Mostrando datos guardados". Ni un error ni una lista vacía borran la caché. Detalle nunca descargado: "No disponible sin conexión: este entrenamiento todavía no se descargó en este dispositivo." |
 | Room: comidas con validación, listado por fecha, borrado con confirmación, total diario (RF03/RF04) | ✅ | Registro manual validado, lista por día, detalle, borrado con confirmación y total diario. En el flujo demo, "Add to Lunch" también guarda en Room |
-| Estados de carga / vacío / error con reintento (RF05) | ✅ | Probados con los escenarios del mock (ver más abajo). Un fallo de red no borra la caché |
+| Estados de carga / vacío / error con reintento (RF05) | ✅ | Mensajes distintos para conexión, servidor, respuesta inválida y 404, con **Reintentar** donde tiene sentido. Probados con los escenarios del mock (ver [Entrega final](#entrega-final-errores-y-caché-de-workout)) |
 | Separación DTO / Model / Entity + Repository (RF06) | ✅ | `data/remote/dto`, `domain/model`, `data/local/entity` con mappers; la UI solo ve `Model` |
 | ViewModel con StateFlow y corrutinas (RF07) | ✅ | `WorkoutViewModel` y `NutritionViewModel`; la rotación conserva el estado y lo escrito en el formulario |
 | Hilt para repositorios y ViewModels (RF08) | ✅ | `@HiltViewModel`, repositorios por constructor, `NetworkModule` y `DatabaseModule` |
-| Tests unitarios | ✅ | 24 tests en `app/src/test` (validación de comidas, total diario, fechas, tipos) |
+| Tests unitarios | ✅ | 34 tests en `app/src/test` (validación de comidas, total diario, fechas, tipos, y errores y caché de `WorkoutRepository`) |
 | Video, tag de entrega, declaración de IA | ⬜ | Ver los apartados correspondientes más abajo |
 
 ## Inventario de pantallas
@@ -66,7 +67,7 @@ DTO → Model ← Entity   (mappers; la UI solo usa Model)
 
 - La UI no accede a Retrofit ni a los DAO: solo a través del ViewModel y el Repository.
 - Hilt provee Retrofit, la base de datos Room, los DAO, los repositorios y los ViewModels.
-- Estados de pantalla: `Loading`, `Success`, `Empty`, `Error` (con reintento). Un error de red no borra la caché.
+- Estados de pantalla: carga, contenido, vacío y error (con reintento). Ni un error ni una lista vacía borran la caché.
 
 ## Librerías utilizadas
 
@@ -116,7 +117,7 @@ La tipografía Manrope está embebida en `res/font` (SIL Open Font License 1.1);
 
 Si `./gradlew` da "permission denied", ejecutar `chmod +x gradlew` o usar `sh gradlew`.
 
-La app usa por defecto `https://tp3.martinrivas.ar/`. Para usar el servidor local, ver la sección siguiente.
+La app usa por defecto `https://tp3.martinrivas.ar/`. Al 17/12/2026 esa dirección ya no sirve la API de entrenamientos (publica otra API), así que Workout muestra un error de servidor (404) o los datos guardados. Para ver Workout con datos hay que usar el servidor local, ver la sección siguiente.
 
 ## Probar con el servidor local
 
@@ -125,27 +126,116 @@ El servidor del profe (`mock/server.py`, solo biblioteca estándar de Python; vi
 1. Levantarlo: `python server.py --host 0.0.0.0` (desde la carpeta `mock`).
 2. Con el emulador abierto: `adb reverse tcp:8000 tcp:8000`.
 3. En `ApiConfig.kt` poner `USE_LOCAL_SERVER = true` (no commitear; para entregar tiene que quedar en `false`). El HTTP sin cifrar solo está permitido en el build de debug (`app/src/debug/AndroidManifest.xml`).
-
-### Escenarios del mock (T60)
-
-`MockConfig` (en `MockHeadersInterceptor.kt`) envía los headers `X-Mock-Scenario` y `X-Mock-Delay-Ms`. Con los valores por defecto (`"normal"` y `0`) no agrega ningún header.
-
-| Escenario | Resultado esperado en la app |
-| --- | --- |
-| `empty` | Pantalla de lista vacía |
-| `error` (503) | Mensaje de error del servidor con botón **Reintentar**; la lista cacheada sigue visible |
-| `malformed` | "El servidor devolvió datos que la app no pudo leer", sin cerrarse |
-| `delayMs = 3000` | Indicador de carga mientras espera |
-| Servidor apagado | Detalle ya visto: se ve desde Room. Detalle nunca descargado: "No disponible sin conexión." |
+4. Instalar: `./gradlew installDebug`.
 
 El servidor publicado devolvió error 522 (Cloudflare) el 01/11/2026; la caché de Room permite seguir viendo los entrenamientos ya abiertos.
+
+## Entrega final: errores y caché de Workout
+
+Rama `final`, tag `entrega-final`. El cambio está acotado al flujo de entrenamientos (lista y detalle).
+
+### Qué cambió
+
+- **`empty` ya no borra la caché.** Antes, una lista vacía hacía que el DAO eliminara todos los entrenamientos guardados y, en cascada, sus ejercicios. Ahora el Repository no escribe cuando la lista llega vacía: la pantalla muestra el estado vacío y Room conserva la última copia válida.
+- **Errores diferenciados.** El Repository clasifica cada fallo en conexión, servidor (con su código), respuesta inválida, entrenamiento inexistente o inesperado, y la pantalla muestra un mensaje distinto para cada uno, con **Reintentar**.
+- **404 de un detalle.** Muestra "Este entrenamiento ya no existe.", sin **Reintentar** (reintentar daría lo mismo) y sin usar ni borrar la copia guardada.
+- **Aviso de datos guardados.** Si el pedido falla y hay copia en Room, la lista o el detalle se muestran igual, con una tarjeta "Mostrando datos guardados", el motivo del fallo y **Reintentar**.
+- **Detalle nunca descargado, sin conexión.** Mensaje propio: "No disponible sin conexión: este entrenamiento todavía no se descargó en este dispositivo.", con **Reintentar**.
+
+| Archivo | Cambio |
+| --- | --- |
+| `domain/model/DataError.kt` (nuevo) | Los cinco tipos de error que conoce la app |
+| `data/repository/WorkoutRepository.kt` | Atrapa las excepciones, las clasifica y devuelve un resultado (`RefreshResult`, `DetailResult`) en vez de lanzarlas. Decide cuándo se escribe en Room |
+| `ui/workout/WorkoutUiState.kt` y `WorkoutViewModel.kt` | El estado guarda el error como `DataError` y si el servidor respondió vacío. El ViewModel ya no conoce Retrofit ni Gson |
+| `ui/workout/WorkoutErrorViews.kt` (nuevo) | Traduce cada error a su texto, y contiene el aviso de datos guardados y la pantalla de detalle no disponible |
+| `WorkoutCatalogScreen.kt`, `WorkoutDetailScreen.kt`, `VoraNavHost.kt` | Muestran el aviso o el error según el estado |
+| `values/strings.xml` y `values-es/strings.xml` | Textos nuevos, en inglés y en español |
+| `app/src/test/.../WorkoutRepositoryTest.kt` (nuevo) | 10 tests: normal, vacío, 503, JSON inválido, 404, sin conexión con y sin copia, y reintento |
+
+### Dónde se manejan los errores
+
+En un solo lugar: `WorkoutRepository`. Las dos funciones que hablan con el servidor (`refreshWorkouts` y `getWorkoutDetail`) envuelven el pedido en un `try/catch`, y `toDataError()` convierte la excepción en un `DataError`:
+
+| Qué pasó | Excepción | `DataError` |
+| --- | --- | --- |
+| No hay red o el servidor está apagado | `IOException` | `Connection` |
+| El servidor respondió con un código de error (503, 500…) | `HttpException` | `Server(código)` |
+| El JSON está roto o le faltan campos | `JsonParseException`, `MalformedJsonException`, `EOFException`, `NullPointerException` | `InvalidResponse` |
+| 404 al pedir un detalle | `HttpException` con código 404 | `NotFound` |
+| Cualquier otra cosa | | `Unexpected` |
+
+El ViewModel recibe el resultado ya clasificado y lo copia al estado. La pantalla solo elige el texto (`DataError.toUiText()`). Nada más arriba del Repository atrapa excepciones.
+
+Un 404 con el código genérico `NOT_FOUND` (la ruta no existe, que es lo que hoy responde el servidor publicado) se trata como error de servidor y no como entrenamiento inexistente.
+
+### Cómo se actualiza el estado de la pantalla
+
+`WorkoutViewModel` expone un único `StateFlow<WorkoutUiState>` y la pantalla lo lee con `collectAsStateWithLifecycle`. Al estado le llegan datos por dos caminos:
+
+- **La lista llega desde Room.** El ViewModel observa la tabla `workouts` con un `Flow`. La red nunca le entrega la lista a la pantalla: la escribe en Room, y Room avisa del cambio.
+- **El resultado del pedido llega desde el Repository.** Al terminar `refreshWorkouts` o `getWorkoutDetail`, el ViewModel guarda si hubo error (`error`, `detailError`), si el servidor respondió vacío (`serverEmpty`) y apaga el indicador de carga.
+
+La pantalla combina las dos cosas: datos sin error es el caso normal; datos con error es "Mostrando datos guardados"; error sin datos es la pantalla de error con **Reintentar**.
+
+### Cuándo se escribe en la base
+
+Solo cuando el servidor respondió bien y con datos.
+
+| Situación | Escritura en Room |
+| --- | --- |
+| Lista con entrenamientos | Sí: inserta los nuevos, actualiza el resumen de los existentes y borra los que el servidor ya no tiene |
+| Lista vacía (`empty`) | No |
+| Detalle correcto | Sí: guarda el entrenamiento completo y reemplaza sus ejercicios |
+| Sin conexión, 503, JSON inválido o 404 | No |
+
+Las dos escrituras corren dentro de una transacción de Room (`WorkoutDao.syncWorkoutSummaries` y `saveWorkoutDetail`).
+
+### Cómo reproducir cada escenario
+
+Preparación: seguir los cuatro pasos de [Probar con el servidor local](#probar-con-el-servidor-local).
+
+- **Cambiar de escenario:** editar `MockConfig.scenario` en `data/remote/MockHeadersInterceptor.kt` y volver a correr `./gradlew installDebug`. Reinstalar así conserva los datos de Room. `MockConfig` agrega los headers `X-Mock-Scenario` y `X-Mock-Delay-Ms`; con `"normal"` y `0` no agrega ninguno.
+- **Dejar la app sin conexión:** detener el servidor con Ctrl+C. Para recuperarla, levantarlo de nuevo.
+- **Empezar sin caché:** `adb shell pm clear ar.edu.ort.vora`.
+
+Los textos se citan en inglés, que es como se ven con el sistema en inglés; con el sistema en español aparece la traducción.
+
+| Escenario | Pasos | Resultado esperado |
+| --- | --- | --- |
+| Normal | `scenario = "normal"`. Abrir la app, **Sign In**, pestaña **Workout**. Tocar **View Workout** en una tarjeta | Lista de entrenamientos y detalle con sus ejercicios. Los dos quedan guardados en Room |
+| Vacío | Después del caso normal, `scenario = "empty"` y reinstalar. Abrir **Workout** | "No workouts available yet." |
+| Vacío no borra la caché | Después del caso anterior, detener el servidor y tocar **Refresh** | Vuelve la lista guardada, con el aviso "Showing saved data." |
+| HTTP 503, con caché | `scenario = "error"` y reinstalar. Abrir **Workout** y un detalle ya visto | Lista y detalle guardados, con "Showing saved data. The server returned an error (503). Please try again later." y **Retry** |
+| HTTP 503, sin caché | Borrar los datos de la app, `scenario = "error"`. Abrir **Workout** | Solo el mensaje de error del servidor (503) y **Retry** |
+| JSON inválido | `scenario = "malformed"` y reinstalar. Abrir **Workout** y un detalle | "The server sent data the app couldn't read.", con **Retry**. Con caché, sobre los datos guardados; sin caché, solo el mensaje. La app no se cierra |
+| HTTP 404 | Con `scenario = "normal"`, cambiar temporalmente `"w01"` por `"no-existe"` en la línea `onStartWorkout` de `navigation/VoraNavHost.kt` y reinstalar. En Home tocar **Start workout** | "This workout no longer exists.", con **Back** y sin **Retry** |
+| Sin conexión, detalle descargado | Abrir un detalle, volver, detener el servidor y abrir el mismo detalle | El detalle completo desde Room, con "Showing saved data. Couldn't connect to the server…" y **Retry** |
+| Sin conexión, detalle nunca descargado | Con el servidor detenido, abrir un detalle que no se abrió antes | "Not available offline: this workout hasn't been downloaded on this device yet.", con **Retry** |
+| Reintento | En cualquiera de los dos casos anteriores, levantar el servidor y tocar **Retry** | Carga el detalle del servidor y el aviso desaparece |
+| Demora | Borrar los datos de la app, `MockConfig.delayMs = 3000` y reinstalar. Abrir **Workout** | Indicador de carga durante tres segundos y después la lista |
+
+Antes de commitear hay que dejar `USE_LOCAL_SERVER = false`, `MockConfig` en sus valores por defecto y el `"w01"` original.
+
+### Guion de la demostración
+
+1. Con el servidor local levantado y `scenario = "normal"`, abrir **Workout** y tocar **View Workout** en una tarjeta. Se descarga el detalle y se guarda en Room.
+2. Volver al catálogo y detener el servidor (Ctrl+C).
+3. Abrir el mismo detalle: se ve completo, con el aviso "Showing saved data." Sale de Room.
+4. Volver y abrir un detalle que nunca se abrió: "Not available offline…", con **Retry**.
+5. Levantar el servidor de nuevo y tocar **Retry**: el detalle carga.
+6. Volver al detalle del paso 3: ya no muestra el aviso.
+
+### Verificación
+
+- `./gradlew testDebugUnitTest`: 34 tests, sin fallos. Los 10 de `WorkoutRepositoryTest` cubren cada escenario sin emulador.
+- Recorrido en el emulador (Medium Phone, API 37) contra un servidor local que responde según [`specs/03-api-contract.md`](specs/03-api-contract.md): todos los escenarios de la tabla y el guion de la demostración, sin cierres ni pérdida de datos.
 
 ## Consideraciones
 
 - **Pantallas funcionales y de demostración.** Solo Workouts, Workout Overview y las pantallas de comidas de Nutrition (dashboard, Today's Meals, detalle, registro manual y Review Meal) usan datos reales. El resto muestra los datos de ejemplo de Figma, como pide la consigna.
 - **Acceso de demostración.** Sign In y Sign Up no validan credenciales ni crean cuentas; Log out (en Settings) vuelve a Sign In.
 - **Funciones simuladas.** No se usan el micrófono, la cámara ni un modelo de IA reales. Las acciones sin pantalla en Figma (por ejemplo "Search Database" o el selector de idioma del login) muestran un aviso de modo demostración. El único permiso que pide la app es `INTERNET`.
-- **Dependencia del servidor.** Los entrenamientos vienen de la API. Si el servidor no responde, la lista muestra el error con **Reintentar** y lo que ya esté en caché; un detalle nunca abierto muestra "No disponible sin conexión.".
+- **Dependencia del servidor.** Los entrenamientos vienen de la API. Si el servidor no responde, la lista y los detalles ya abiertos se ven desde la caché con el aviso "Mostrando datos guardados" y **Reintentar**; un detalle nunca abierto avisa que no está disponible sin conexión.
 - **Datos locales.** Las comidas se guardan solo en el dispositivo, en Room. Desinstalar la app o borrar sus datos las elimina, y no se sincronizan entre dispositivos.
 - **Idioma.** Los textos están en inglés, como en Figma (`values/strings.xml`), con traducción al español (`values-es/strings.xml`). La app toma el idioma del sistema.
 - **Tema.** Figma define solo tema claro, así que la app no tiene modo oscuro.
