@@ -2,21 +2,15 @@ package ar.edu.ort.vora.ui.workout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ar.edu.ort.vora.R
+import ar.edu.ort.vora.data.repository.DetailResult
+import ar.edu.ort.vora.data.repository.RefreshResult
 import ar.edu.ort.vora.data.repository.WorkoutRepository
-import ar.edu.ort.vora.ui.components.UiText
-import com.google.gson.JsonParseException
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.IOException
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
-import com.google.gson.stream.MalformedJsonException
-import java.io.EOFException
 
 @HiltViewModel
 class WorkoutViewModel @Inject constructor(
@@ -47,24 +41,14 @@ class WorkoutViewModel @Inject constructor(
                 it.copy(isLoading = true, error = null)
             }
 
-            try {
-                repository.refreshWorkouts()
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                android.util.Log.e(
-                    "WorkoutViewModel",
-                    "Error al actualizar entrenamientos",
-                    exception
-                )
+            val result = repository.refreshWorkouts()
 
-                _uiState.update {
-                    it.copy(error = exception.toUserMessage())
-                }
-            } finally {
-                _uiState.update {
-                    it.copy(isLoading = false)
-                }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    serverEmpty = result is RefreshResult.Empty,
+                    error = (result as? RefreshResult.Failed)?.error
+                )
             }
         }
     }
@@ -75,43 +59,16 @@ class WorkoutViewModel @Inject constructor(
                 it.copy(isLoadingDetail = true, detailError = null)
             }
 
-            try {
-                val workout = repository.getWorkoutDetail(workoutId)
-                _uiState.update {
-                    it.copy(selectedWorkout = workout)
-                }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                android.util.Log.e(
-                    "WorkoutViewModel",
-                    "Error al cargar el detalle $workoutId",
-                    exception
-                )
+            val result = repository.getWorkoutDetail(workoutId)
 
-                // Solo sirve como respaldo si tiene ejercicios: un workout
-                // cacheado solo con el resumen del listado no alcanza.
-                val cachedWorkout = repository.getCachedWorkout(workoutId)
-                    ?.takeIf { it.exercises.isNotEmpty() }
-
-                _uiState.update {
-                    it.copy(
-                        selectedWorkout = cachedWorkout,
-                        detailError = if (cachedWorkout == null) {
-                            // RF02: detalle nunca descargado y sin servidor
-                            if (exception.isConnectionProblem()) {
-                                UiText(R.string.workout_error_offline_detail)
-                            } else {
-                                exception.toUserMessage()
-                            }
-                        } else {
-                            null
-                        }
-                    )
-                }
-            } finally {
-                _uiState.update {
-                    it.copy(isLoadingDetail = false)
+            _uiState.update {
+                when (result) {
+                    is DetailResult.Fresh ->
+                        it.copy(isLoadingDetail = false, selectedWorkout = result.workout, detailError = null)
+                    is DetailResult.Cached ->
+                        it.copy(isLoadingDetail = false, selectedWorkout = result.workout, detailError = result.error)
+                    is DetailResult.Failed ->
+                        it.copy(isLoadingDetail = false, selectedWorkout = null, detailError = result.error)
                 }
             }
         }
@@ -121,23 +78,5 @@ class WorkoutViewModel @Inject constructor(
         _uiState.update {
             it.copy(selectedWorkout = null, detailError = null)
         }
-    }
-
-    /** Problema de red (sin conexión, timeout), no una respuesta rota del servidor. */
-    private fun Throwable.isConnectionProblem(): Boolean =
-        this is IOException && this !is MalformedJsonException && this !is EOFException
-
-    /** Traduce excepciones técnicas a un mensaje que pueda leer el usuario. */
-    private fun Throwable.toUserMessage(): UiText = when (this) {
-        is HttpException ->
-            UiText(R.string.common_error_server, listOf(code()))
-        // Antes que IOException: estos son subtipos de IOException pero indican
-        // que llegó una respuesta con JSON roto o incompleto, no un problema de red.
-        is JsonParseException, is MalformedJsonException, is EOFException ->
-            UiText(R.string.common_error_bad_data)
-        is IOException ->
-            UiText(R.string.common_error_network)
-        else ->
-            UiText(R.string.common_error_unexpected)
     }
 }

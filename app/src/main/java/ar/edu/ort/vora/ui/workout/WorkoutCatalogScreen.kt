@@ -88,16 +88,25 @@ fun WorkoutCatalogScreen(
         }
 
         when {
-            state.isLoading && state.workouts.isEmpty() -> {
+            // También al reintentar desde el estado vacío: si no, tocar Actualizar no mostraría nada.
+            state.isLoading && (state.workouts.isEmpty() || state.serverEmpty) -> {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                     color = VoraMint
                 )
             }
 
+            // El servidor contestó sin entrenamientos: se muestra el vacío aunque Room conserve la copia.
+            state.serverEmpty -> {
+                Text(
+                    text = stringResource(R.string.workout_catalog_empty),
+                    color = VoraTextPrimary
+                )
+            }
+
             state.error != null && state.workouts.isEmpty() -> {
                 Text(
-                    text = state.error?.asString() ?: stringResource(R.string.common_error_unexpected),
+                    text = state.error!!.toUiText().asString(),
                     color = MaterialTheme.colorScheme.error
                 )
 
@@ -119,13 +128,7 @@ fun WorkoutCatalogScreen(
             }
 
             else -> {
-                if (state.error != null) {
-                    Text(
-                        text = state.error!!.asString(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                state.error?.let { SavedDataNotice(it, viewModel::refreshWorkouts) }
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),

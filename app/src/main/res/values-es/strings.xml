@@ -148,7 +148,9 @@
     <string name="coach_not_now">Ahora no</string>
 
     <!-- Workout -->
-    <string name="workout_error_offline_detail">No disponible sin conexión.</string>
+    <string name="workout_error_offline_detail">No disponible sin conexión: este entrenamiento todavía no se descargó en este dispositivo.</string>
+    <string name="workout_showing_saved">Mostrando datos guardados.</string>
+    <string name="workout_error_not_found">Este entrenamiento ya no existe.</string>
     <string name="workout_catalog_title">Entrenamientos</string>
     <string name="workout_refresh">Actualizar</string>
     <string name="workout_your_plan">Tu plan</string>

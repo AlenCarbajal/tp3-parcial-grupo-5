@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -20,8 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,10 +44,7 @@ import ar.edu.ort.vora.ui.coach.CoachIdleScreen
 import ar.edu.ort.vora.ui.coach.CoachListeningScreen
 import ar.edu.ort.vora.ui.coach.CoachProcessingScreen
 import ar.edu.ort.vora.ui.coach.CoachSpeakingScreen
-import ar.edu.ort.vora.ui.components.PrimaryButton
 import ar.edu.ort.vora.ui.components.VoraBottomBar
-import ar.edu.ort.vora.ui.components.VoraTextButton
-import ar.edu.ort.vora.ui.components.asString
 import ar.edu.ort.vora.ui.home.HomeScreen
 import ar.edu.ort.vora.ui.home.NotificationsScreen
 import ar.edu.ort.vora.ui.nutrition.AddFoodScreen
@@ -71,11 +64,11 @@ import ar.edu.ort.vora.ui.profile.ProfileSettingsScreen
 import ar.edu.ort.vora.ui.profile.ProfileVoiceScreen
 import ar.edu.ort.vora.ui.theme.Spacing
 import ar.edu.ort.vora.ui.theme.VoraBackground
-import ar.edu.ort.vora.ui.theme.VoraError
 import ar.edu.ort.vora.ui.workout.ExerciseGuideScreen
 import ar.edu.ort.vora.ui.workout.WorkoutActiveScreen
 import ar.edu.ort.vora.ui.workout.WorkoutCatalogScreen
 import ar.edu.ort.vora.ui.workout.WorkoutCompletedScreen
+import ar.edu.ort.vora.ui.workout.WorkoutDetailError
 import ar.edu.ort.vora.ui.workout.WorkoutDetailScreen
 import ar.edu.ort.vora.ui.workout.WorkoutPlanScreen
 import ar.edu.ort.vora.ui.workout.WorkoutPrepScreen
@@ -412,9 +405,8 @@ private fun WithWorkout(id: String, viewModel: WorkoutViewModel, onBack: () -> U
             verticalArrangement = Arrangement.spacedBy(Spacing.s12, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(error.asString(), style = MaterialTheme.typography.bodyMedium, color = VoraError, textAlign = TextAlign.Center)
-            PrimaryButton(stringResource(R.string.common_retry), { viewModel.loadWorkoutDetail(id) })
-            VoraTextButton(stringResource(R.string.common_back), onBack)
+            // A estas pantallas también se llega desde Home, así que el botón dice "Volver" y no "Volver al catálogo".
+            WorkoutDetailError(error, { viewModel.loadWorkoutDetail(id) }, onBack, backText = R.string.common_back)
         }
     } else {
         content(workout)

@@ -168,7 +168,9 @@
     <string name="coach_title" translatable="false">VORA Coach</string>
 
     <!-- Workout -->
-    <string name="workout_error_offline_detail">Not available offline.</string>
+    <string name="workout_error_offline_detail">Not available offline: this workout hasn\'t been downloaded on this device yet.</string>
+    <string name="workout_showing_saved">Showing saved data.</string>
+    <string name="workout_error_not_found">This workout no longer exists.</string>
     <string name="workout_catalog_title">Workouts</string>
     <string name="workout_refresh">Refresh</string>
     <string name="workout_your_plan">Your Plan</string>

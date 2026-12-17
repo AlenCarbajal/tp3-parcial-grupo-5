@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ar.edu.ort.vora.R
-import ar.edu.ort.vora.ui.components.asString
 import ar.edu.ort.vora.ui.theme.VoraBackground
 import ar.edu.ort.vora.ui.theme.VoraGreen
 import ar.edu.ort.vora.ui.theme.VoraLime
@@ -95,6 +94,12 @@ fun WorkoutDetailScreen(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    state.detailError?.let { error ->
+                        item {
+                            SavedDataNotice(error, { viewModel.loadWorkoutDetail(workoutId) })
+                        }
+                    }
+
                     item {
                         Text(
                             text = stringResource(R.string.workout_overview),
@@ -243,15 +248,6 @@ fun WorkoutDetailScreen(
                             }
                         }
                     }
-
-                    if (state.detailError != null) {
-                        item {
-                            Text(
-                                text = state.detailError!!.asString(),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
                 }
 
                 Column(
@@ -286,16 +282,7 @@ fun WorkoutDetailScreen(
             }
 
             state.detailError != null -> {
-                Text(
-                    text = state.detailError!!.asString(),
-                    color = MaterialTheme.colorScheme.error
-                )
-
-                Button(
-                    onClick = { viewModel.loadWorkoutDetail(workoutId) }
-                ) {
-                    Text(stringResource(R.string.common_retry))
-                }
+                WorkoutDetailError(state.detailError!!, { viewModel.loadWorkoutDetail(workoutId) }, onBack)
             }
 
             else -> {
